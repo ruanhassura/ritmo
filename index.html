@@ -181,6 +181,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
 .prm{width:40px;min-height:40px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
 .paddf{display:grid;grid-template-columns:minmax(0,1fr) 7em auto;gap:8px;margin-top:12px}
 @media(max-width:560px){.prow{grid-template-columns:minmax(0,1fr) auto 40px;grid-template-areas:"n s r" "b b b"}.prow .pn{grid-area:n}.prow .stp{grid-area:s}.prow .prm,.prow>span:last-child{grid-area:r}.prow .pbar{grid-area:b}.paddf{grid-template-columns:minmax(0,1fr) 6.5em}.paddf button{grid-column:1/-1}}
+.pwrap{text-align:center}.pwrap .pie{margin:0 auto}.ptot2{margin-bottom:10px}.ptot2 small{display:block;font-size:13px;color:var(--mut)}.ptot2 b{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:40px;font-weight:600;line-height:1}
 .hint{font-size:14px;color:var(--mut);margin:0 0 12px}
 .tx{cursor:pointer}
 .sh{position:fixed;inset:0;z-index:25;background:rgba(10,12,14,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -572,7 +573,7 @@ function renderHist(){
   $('#htiles').innerHTML=[['Horas estudadas',hfmt(tot)],['Dias estudados',studied+' de '+past.length],['Média por dia estudado',hfmt(studied?tot/studied:0)],['Melhor dia',best?hfmt(mins(best))+' · '+dlabel(best):'—']]
     .map(([a,b])=>'<div class="ht"><small>'+a+'</small><b>'+esc(b)+'</b></div>').join('');
   const parts=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v,c:colorOf(n)}));
-  $('#hpie').innerHTML=pie(parts)+legend(parts,hfmt);
+  $('#hpie').innerHTML='<div class="pwrap"><div class="ptot2"><small>Horas totais</small><b>'+esc(hfmt(tot))+'</b></div>'+pie(parts)+'</div>'+legend(parts,hfmt);
   const dp=[{n:'Estudou',v:studied,c:'var(--acc)'},{n:'Não estudou',v:past.length-studied,c:'light-dark(#d9d8d4,#3a3f45)'}];
   $('#hdays').innerHTML=pie(dp,170)+legend(dp,v=>v+(v===1?' dia':' dias'));
   let cols;if(HP.mode==='a'){cols=[];const mo=monday(T);for(let w=11;w>=0;w--){const st=addD(mo,-7*w),p={};for(let i=0;i<7;i++){const k=key(addD(st,i));Object.entries(perDay(k)).forEach(([x,v])=>p[x]=(p[x]||0)+v)}
