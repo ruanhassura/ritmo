@@ -182,6 +182,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
 .paddf{display:grid;grid-template-columns:minmax(0,1fr) 7em auto;gap:8px;margin-top:12px}
 @media(max-width:560px){.prow{grid-template-columns:minmax(0,1fr) auto 40px;grid-template-areas:"n s r" "b b b"}.prow .pn{grid-area:n}.prow .stp{grid-area:s}.prow .prm,.prow>span:last-child{grid-area:r}.prow .pbar{grid-area:b}.paddf{grid-template-columns:minmax(0,1fr) 6.5em}.paddf button{grid-column:1/-1}}
 .pwrap{text-align:center}.pwrap .pie{margin:0 auto}.ptot2{margin-bottom:10px}.ptot2 small{display:block;font-size:13px;color:var(--mut)}.ptot2 b{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:40px;font-weight:600;line-height:1}
+.hr.hb span.mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hint{font-size:14px;color:var(--mut);margin:0 0 12px}
 .tx{cursor:pointer}
 .sh{position:fixed;inset:0;z-index:25;background:rgba(10,12,14,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -246,13 +247,13 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
     <div id="pdays" class="pdays"></div>
   </section>
   <section class="view" id="v-semana" hidden>
-    <div class="card"><div class="hmh"><div class="opt" id="hmode"><button type="button" data-m="w">Semana</button><button type="button" data-m="m">Mês</button><button type="button" data-m="a">Tudo</button></div>
+    <div class="card"><div class="hmh"><div class="opt" id="hmode"><button type="button" data-m="d">Dia</button><button type="button" data-m="w">Semana</button><button type="button" data-m="m">Mês</button><button type="button" data-m="a">Tudo</button></div>
       <div class="hnav" id="hnav"><button type="button" id="hprev" aria-label="Período anterior">‹</button><button type="button" id="hnext" aria-label="Próximo período">›</button></div></div>
       <h2 id="hlab" style="margin-top:14px"></h2><div class="htiles" id="htiles"></div></div>
     <div class="pies"><div class="card"><h2>Horas por matéria</h2><div class="piew" id="hpie" style="margin-top:12px"></div></div>
-      <div class="card"><h2>Dias estudados</h2><div class="piew" id="hdays" style="margin-top:12px"></div></div></div>
+      <div class="card" id="hdayscard"><h2>Dias estudados</h2><div class="piew" id="hdays" style="margin-top:12px"></div></div></div>
     <div class="card"><h2 id="hbt">Horas por dia</h2><div id="hbars"></div></div>
-    <div class="card"><h2>Histórico diário</h2><p class="mut" style="margin:4px 0 6px">Toque num dia para abrir.</p><div id="hlist"></div></div>
+    <div class="card"><h2 id="hlt">Histórico diário</h2><p class="mut" id="hlp" style="margin:4px 0 6px">Toque num dia para abrir.</p><div id="hlist"></div></div>
     <div class="card"><h2>Histórico semanal</h2><div id="hweeks" style="margin-top:6px"></div></div>
     <div class="card"><h2>Metas desta semana</h2><p id="wtot" class="mut"></p><div id="goals"></div></div>
     <div class="card"><h2>Consistência</h2><p class="mut" style="margin:4px 0 0">Últimas 12 semanas. Quanto mais laranja, mais perto do ideal.</p><div id="heat" class="heat"></div></div>
@@ -552,6 +553,7 @@ $('#dplan').addEventListener('click',e=>{const b=e.target.closest('.dpgo');if(!b
 /* histórico */
 let HP={mode:'w',off:0};
 function hRange(){const t=today();
+  if(HP.mode==='d'){const s=addD(t,HP.off),l=dlabel(key(s));return{s,e:s,label:(HP.off===0?'Hoje · ':HP.off===-1?'Ontem · ':'')+l[0].toUpperCase()+l.slice(1)}}
   if(HP.mode==='w'){const s=addD(monday(t),HP.off*7);return{s,e:addD(s,6),label:'Semana de '+s.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' a '+addD(s,6).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}}
   if(HP.mode==='m'){const s=new Date(t.getFullYear(),t.getMonth()+HP.off,1,12),e=new Date(s.getFullYear(),s.getMonth()+1,0,12);const l=s.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return{s,e,label:l[0].toUpperCase()+l.slice(1)}}
   const ks=Object.keys(days).filter(k=>mins(k)>0).sort();return{s:ks.length?kd(ks[0]):t,e:t,label:'Desde o começo'}}
@@ -570,13 +572,16 @@ function renderHist(){
   document.querySelectorAll('#hmode [data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===HP.mode)));
   const ks=[];for(let d=new Date(s);d<=e;d=addD(d,1))ks.push(key(d));const past=ks.filter(k=>kd(k)<=T);
   const per={};let tot=0,studied=0,best=null;past.forEach(k=>{const p=perDay(k),m=mins(k);Object.entries(p).forEach(([x,v])=>per[x]=(per[x]||0)+v);tot+=m;if(m>0)studied++;if(m>0&&(!best||m>mins(best)))best=k});
-  $('#htiles').innerHTML=[['Horas estudadas',hfmt(tot)],['Dias estudados',studied+' de '+past.length],['Média por dia estudado',hfmt(studied?tot/studied:0)],['Melhor dia',best?hfmt(mins(best))+' · '+dlabel(best):'—']]
+  const isD=HP.mode==='d',dk=key(s),dd=day(dk),dts=dd.tasks.filter(t=>t.cat!=='fis'),dbl=dd.blocks.slice().sort((a,b)=>a.t-b.t);
+  $('#hdayscard').hidden=isD;$('#hlt').textContent=isD?'Registros do dia':'Histórico diário';$('#hlp').textContent=isD?'Toque para abrir o dia e editar.':'Toque num dia para abrir.';
+  $('#htiles').innerHTML=(isD?[['Horas estudadas',hfmt(tot)],['Tarefas feitas',dts.filter(t=>t.st==='done').length+' de '+dts.length],['Blocos de estudo',String(dbl.length)],['Maior bloco',dbl.length?hfmt(Math.max(...dbl.map(b=>+b.m||0))):'—']]:[['Horas estudadas',hfmt(tot)],['Dias estudados',studied+' de '+past.length],['Média por dia estudado',hfmt(studied?tot/studied:0)],['Melhor dia',best?hfmt(mins(best))+' · '+dlabel(best):'—']])
     .map(([a,b])=>'<div class="ht"><small>'+a+'</small><b>'+esc(b)+'</b></div>').join('');
   const parts=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v,c:colorOf(n)}));
   $('#hpie').innerHTML='<div class="pwrap"><div class="ptot2"><small>Horas totais</small><b>'+esc(hfmt(tot))+'</b></div>'+pie(parts)+'</div>'+legend(parts,hfmt);
   const dp=[{n:'Estudou',v:studied,c:'var(--acc)'},{n:'Não estudou',v:past.length-studied,c:'light-dark(#d9d8d4,#3a3f45)'}];
   $('#hdays').innerHTML=pie(dp,170)+legend(dp,v=>v+(v===1?' dia':' dias'));
-  let cols;if(HP.mode==='a'){cols=[];const mo=monday(T);for(let w=11;w>=0;w--){const st=addD(mo,-7*w),p={};for(let i=0;i<7;i++){const k=key(addD(st,i));Object.entries(perDay(k)).forEach(([x,v])=>p[x]=(p[x]||0)+v)}
+  let cols;if(isD){cols=parts.map(p=>({l:p.n.length>8?p.n.slice(0,7)+'…':p.n,p:{[p.n]:p.v},k:dk}));$('#hbt').textContent='Horas por matéria no dia'}
+  else if(HP.mode==='a'){cols=[];const mo=monday(T);for(let w=11;w>=0;w--){const st=addD(mo,-7*w),p={};for(let i=0;i<7;i++){const k=key(addD(st,i));Object.entries(perDay(k)).forEach(([x,v])=>p[x]=(p[x]||0)+v)}
     cols.push({l:st.getDate()+'/'+(st.getMonth()+1),p,k:null})}$('#hbt').textContent='Horas por semana (últimas 12)'}
   else{cols=ks.map(k=>({l:HP.mode==='w'?['D','S','T','Q','Q','S','S'][kd(k).getDay()]:String(kd(k).getDate()),p:perDay(k),k,fut:kd(k)>T}));$('#hbt').textContent='Horas por dia'}
   const mx=Math.max(60,...cols.map(c=>Object.values(c.p).reduce((a,b)=>a+b,0)));
@@ -584,7 +589,8 @@ function renderHist(){
     return '<button type="button" class="bc'+(c.fut?' fut':'')+'"'+(c.k?' data-hk="'+c.k+'"':'')+' aria-label="'+esc((c.k?dlabel(c.k):c.l)+': '+hfmt(t))+'"><span class="bv">'+(t&&cols.length<=14?esc(hfmt(t)):'')+'</span><span class="bcol">'+
     Object.entries(c.p).sort((a,b)=>a[1]-b[1]).map(([x,v])=>'<i style="height:'+(v/mx*100)+'%;background:'+colorOf(x)+'"></i>').join('')+'</span><small>'+esc(c.l)+'</small></button>'}).join('')+'</div>';
   const dl=past.slice().reverse().filter(k=>mins(k)>0),mxd=Math.max(1,...dl.map(mins));
-  $('#hlist').innerHTML=dl.length?dl.map(k=>'<button type="button" class="hr" data-hk="'+k+'"><span>'+esc(dlabel(k))+'</span>'+stack(perDay(k),mxd)+'<b>'+esc(hfmt(mins(k)))+'</b></button>').join(''):'<p class="mut">Nenhum estudo registrado neste período.</p>';
+  if(isD)$('#hlist').innerHTML=dbl.length?dbl.map(b=>{const t=b.task&&dd.tasks.find(x=>x.id===b.task);return '<button type="button" class="hr hb" data-hk="'+dk+'"><span><i class="sw" style="background:'+colorOf(b.s)+'"></i>'+esc(b.s)+'</span><span class="mut" style="font-size:14px">'+esc(new Date(b.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(t?' · '+t.text:''))+'</span><b>'+esc(hfmt(+b.m||0))+'</b></button>'}).join(''):'<p class="mut">Nenhum estudo registrado neste dia.</p>';
+  else $('#hlist').innerHTML=dl.length?dl.map(k=>'<button type="button" class="hr" data-hk="'+k+'"><span>'+esc(dlabel(k))+'</span>'+stack(perDay(k),mxd)+'<b>'+esc(hfmt(mins(k)))+'</b></button>').join(''):'<p class="mut">Nenhum estudo registrado neste período.</p>';
   const mo=monday(T),wk=[];for(let w=0;w<12;w++){const st=addD(mo,-7*w),p={};let t=0;for(let i=0;i<7;i++){const k=key(addD(st,i));Object.entries(perDay(k)).forEach(([x,v])=>{p[x]=(p[x]||0)+v;t+=v})}wk.push({st,p,t})}
   const mxw=Math.max(1,...wk.map(w=>w.t)),gt=goalTot();
   $('#hweeks').innerHTML=wk.filter((w,i)=>i===0||w.t>0).map(w=>'<div class="hr"><span>'+esc(w.st.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))+'</span>'+stack(w.p,mxw)+'<b>'+esc(hfmt(w.t))+(gt?' <small>/ '+esc(hfmt(gt))+'</small>':'')+'</b></div>').join('')}
