@@ -175,6 +175,12 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
 .cc input{width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 @media(max-width:700px){.pies,.piew{grid-template-columns:minmax(0,1fr)}.piew .pie{max-width:220px!important;margin:0 auto}.htiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dpr{grid-template-columns:auto 5.5em minmax(0,1fr) auto auto}.hr{grid-template-columns:6.2em minmax(0,1fr) 5.8em}}
 .tp{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px;max-width:260px}.tp i{display:block;height:100%;background:var(--cc)}
+.prow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto 40px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.pn{overflow-wrap:anywhere}.pbar small{display:block;font-size:12px;color:var(--mut);margin-top:3px}
+.stp{display:flex;align-items:center;gap:4px}.stp button{width:40px;min-height:40px;padding:0;font-size:20px;line-height:1}.stp b{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.prm{width:40px;min-height:40px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
+.paddf{display:grid;grid-template-columns:minmax(0,1fr) 7em auto;gap:8px;margin-top:12px}
+@media(max-width:560px){.prow{grid-template-columns:minmax(0,1fr) auto 40px;grid-template-areas:"n s r" "b b b"}.prow .pn{grid-area:n}.prow .stp{grid-area:s}.prow .prm,.prow>span:last-child{grid-area:r}.prow .pbar{grid-area:b}.paddf{grid-template-columns:minmax(0,1fr) 6.5em}.paddf button{grid-column:1/-1}}
 .hint{font-size:14px;color:var(--mut);margin:0 0 12px}
 .tx{cursor:pointer}
 .sh{position:fixed;inset:0;z-index:25;background:rgba(10,12,14,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -212,7 +218,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
   <p id="status" class="status" role="status"></p>
 </div></header>
 <nav class="tabs"><div class="wrap" role="tablist">
-  <button role="tab" data-v="hoje" aria-selected="true">Dia</button><button role="tab" data-v="crono" aria-selected="false">Cronograma</button><button role="tab" data-v="semana" aria-selected="false">Histórico</button><button role="tab" data-v="tca" aria-selected="false">TCA</button><button role="tab" data-v="ajustes" aria-selected="false">Ajustes</button>
+  <button role="tab" data-v="hoje" aria-selected="true">Dia</button><button role="tab" data-v="crono" aria-selected="false">Cronograma</button><button role="tab" data-v="semana" aria-selected="false">Histórico</button><button role="tab" data-v="ajustes" aria-selected="false">Ajustes</button>
 </div></nav>
 <main class="wrap">
   <section class="view" id="v-hoje">
@@ -231,8 +237,11 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;padding:0;b
     </div>
   </section>
   <section class="view" id="v-crono" hidden>
-    <div class="card"><h2>Cronograma semanal</h2><p class="mut" id="ptot" style="margin:6px 0 4px"></p><div id="pgoals"></div>
-      <p class="mut" style="margin:10px 0 0;font-size:14px">As metas por matéria ficam em Ajustes. O plano de cada dia aparece no topo da aba Dia, com o quanto você já fez.</p></div>
+    <div class="card"><h2>Cronograma semanal</h2><p class="mut" id="ptot" style="margin:6px 0 4px"></p>
+      <p class="mut" style="margin:0 0 6px;font-size:14px">Ajuste as horas por semana de cada matéria com − e +. A barra mostra quanto disso já está distribuído nos dias abaixo.</p>
+      <div id="pgoals"></div>
+      <form id="paddf" class="paddf"><input id="pnew" placeholder="Nova matéria" aria-label="Nome da nova matéria" autocomplete="off"><input id="pnewh" type="number" min="0" max="80" step="0.5" inputmode="decimal" placeholder="h/semana" aria-label="Horas por semana"><button class="pri" type="submit">Adicionar</button></form>
+      <p class="mut" style="margin:10px 0 0;font-size:14px">Monte os blocos de cada dia logo abaixo. O plano do dia aparece no topo da aba Dia, com o quanto você já fez.</p></div>
     <div id="pdays" class="pdays"></div>
   </section>
   <section class="view" id="v-semana" hidden>
@@ -500,8 +509,11 @@ function savePlan(){save('settings',{kind:'settings',...S,u:Date.now()});render(
 function renderPlan(){
   const {per,tot}=planTot(),gt=goalTot(),names=[...new Set([...S.subjects.filter(s=>S.goals[s]||per[s]),...Object.keys(per)])];
   $('#ptot').innerHTML='<b>'+esc(hfmt(tot))+'</b> planejadas por semana'+(gt?' · meta '+esc(hfmt(gt))+(tot<gt?' · faltam '+esc(hfmt(gt-tot)):tot>gt?' · '+esc(hfmt(tot-gt))+' acima':' ✓'):'');
-  $('#pgoals').innerHTML=names.map(s=>{const g=S.goals[s]||0,p=per[s]||0,w=g?Math.min(100,p/g*100):100;
-    return '<div class="row"><span><i class="sw" style="background:'+colorOf(s)+'"></i>'+esc(s)+'</span><div class="bar"><i style="width:'+w+'%;background:'+colorOf(s)+'"></i></div><b>'+esc(hfmt(p)+(g?' / '+hfmt(g):''))+'</b></div>'}).join('')||'<p class="mut">Adicione blocos nos dias abaixo.</p>';
+  const all=[...S.subjects,...Object.keys(per).filter(x=>!S.subjects.includes(x))];
+  $('#pgoals').innerHTML=all.map(x=>{const g=S.goals[x]||0,p=per[x]||0,w=g?Math.min(100,p/g*100):(p?100:0),a=' data-s="'+esc(x)+'"';
+    return '<div class="prow"><span class="pn"><i class="sw" style="background:'+colorOf(x)+'"></i>'+esc(x)+'</span><div class="pbar"><div class="bar"><i style="width:'+w+'%;background:'+colorOf(x)+'"></i></div><small>'+esc(hfmt(p))+' nos dias</small></div>'+
+    '<div class="stp"><button type="button" data-g="-1"'+a+' aria-label="Menos 30 minutos de '+esc(x)+'">−</button><b>'+esc(g?hfmt(g):'—')+'</b><button type="button" data-g="1"'+a+' aria-label="Mais 30 minutos de '+esc(x)+'">+</button></div>'+
+    (S.subjects.includes(x)?'<button type="button" class="prm" data-rm="'+esc(x)+'" aria-label="Tirar '+esc(x)+' das matérias">×</button>':'<span></span>')+'</div>'}).join('')||'<p class="mut">Nenhuma matéria ainda. Adicione abaixo.</p>';
   const T=today().getDay();
   $('#pdays').innerHTML=WORD.map(w=>{const bl=planOf(w).slice().sort((a,b)=>(a.time||'~').localeCompare(b.time||'~')),t=bl.reduce((a,b)=>a+b.min,0);
     return '<div class="pday'+(w===T?' now':'')+'"><div class="pdh"><b>'+WDL[w]+(w===T?' <small>hoje</small>':'')+'</b><span>'+esc(hfmt(t))+'</span></div>'+
@@ -518,6 +530,16 @@ function savePlanBlock(del){const {w,pid}=sh;S.plan={...(S.plan||{})};let L=[...
   else{if(!sh.subj){$('#shSub').textContent='Escolha a matéria.';return}if(!(sh.min>0)){$('#shSub').textContent='Escolha a duração.';return}
     const nb={id:pid||nid(),subj:sh.subj,min:sh.min,time:$('#shPTime').value.trim()};L=pid?L.map(x=>x.id===pid?nb:x):[...L,nb]}
   S.plan[w]=L;closeSheet();savePlan();toast(del?'Bloco apagado.':'Cronograma salvo.')}
+function saveS(){save('settings',{kind:'settings',...S,u:Date.now()});render()}
+$('#pgoals').addEventListener('click',e=>{const g=e.target.closest('[data-g]'),r=e.target.closest('[data-rm]');
+  if(g){const x=g.dataset.s,v=Math.max(0,Math.min(4800,(S.goals[x]||0)+(+g.dataset.g)*30));S.goals={...S.goals};if(v)S.goals[x]=v;else delete S.goals[x];saveS();return}
+  if(r){const x=r.dataset.rm,prev=JSON.parse(JSON.stringify({subjects:S.subjects,goals:S.goals,plan:S.plan||{}}));
+    S.subjects=S.subjects.filter(y=>y!==x);S.goals={...S.goals};delete S.goals[x];
+    S.plan=Object.fromEntries(Object.entries(S.plan||{}).map(([w,a])=>[w,a.filter(b=>b.subj!==x)]));saveS();
+    toast(x+' saiu do cronograma. O histórico continua.',()=>{Object.assign(S,prev);saveS()})}});
+$('#paddf').addEventListener('submit',e=>{e.preventDefault();const n=$('#pnew').value.trim().replace(/[:;]/g,' ').slice(0,40);if(!n)return;
+  if(S.subjects.includes(n)){toast(n+' já está na lista.');return}const h=parseFloat(String($('#pnewh').value).replace(',','.'));
+  S.subjects=[...S.subjects,n];if(h>0){S.goals={...S.goals,[n]:Math.round(h*60)}}$('#pnew').value='';$('#pnewh').value='';saveS();toast(n+' adicionada.')});
 $('#pdays').addEventListener('click',e=>{const a=e.target.closest('.padd'),b=e.target.closest('.pb');if(a)openPlan(+a.dataset.pw,null);else if(b)openPlan(+b.dataset.pw,b.dataset.pid)});
 function renderDayPlan(){const k=viewK||tk(),bl=planOf(kd(k).getDay());if(!bl.length){$('#dplan').innerHTML='';return}
   const per={};day(k).blocks.forEach(b=>per[b.s]=(per[b.s]||0)+(+b.m||0));const need={};bl.forEach(b=>need[b.subj]=(need[b.subj]||0)+b.min);
