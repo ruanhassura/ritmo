@@ -346,7 +346,8 @@ const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
 const tk=()=>key(today());
 const monday=d=>addD(d,-((d.getDay()+6)%7));
-const day=k=>{const d=days[k]||{};return JSON.parse(JSON.stringify({blocks:d.blocks||[],tasks:d.tasks||[],del:d.del||[]}))};
+const day=k=>{const d=days[k]||{};return JSON.parse(JSON.stringify({blocks:d.blocks||[],tasks:d.tasks||[],del:d.del||[],fx:d.fx||{}}))};
+const fxKey=r=>r.wd+'|'+(r.time||'')+'|'+r.text;
 const NONSTUDY=new Set(['Faculdade','Atividade física','Extra']);
 function isStudy(b,d){if(b.task){const t=((d&&d.tasks)||[]).find(x=>x.id===b.task);if(t)return cc(t.cat)==='est'}return !NONSTUDY.has(b.s)}
 const sBlocks=k=>{const d=days[k]||{};return (d.blocks||[]).filter(b=>isStudy(b,d))};
@@ -372,7 +373,7 @@ function put(k,d,quiet){const o=days[k]||{},now=Date.now(),strip=x=>{const {u,..
   const ids=new Set(d.tasks.map(t=>t.id)),bts=new Set(d.blocks.map(b=>'b'+b.t));
   const gone=[...(o.tasks||[]).filter(t=>!ids.has(t.id)).map(t=>t.id),...(o.blocks||[]).filter(b=>!bts.has('b'+b.t)).map(b=>'b'+b.t)];
   d.del=[...new Set([...(o.del||[]),...(d.del||[]),...gone])].filter(x=>!ids.has(x)&&!bts.has(x)).slice(-500);
-  days[k]=d;save('d_'+k,{kind:'day',date:k,blocks:d.blocks,tasks:d.tasks,del:d.del,u:now});if(!quiet)render()}
+  d.fx=d.fx||{};days[k]=d;save('d_'+k,{kind:'day',date:k,blocks:d.blocks,tasks:d.tasks,del:d.del,fx:d.fx,u:now});if(!quiet)render()}
 
 function streak(){let d=today(),n=0;if(mins(key(d))<S.min)d=addD(d,-1);while(mins(key(d))>=S.min&&n<4000){n++;d=addD(d,-1)}return n}
 function weekPer(mo){const per={};let tot=0;for(let i=0;i<7;i++)sBlocks(key(addD(mo,i))).forEach(b=>{per[b.s]=(per[b.s]||0)+(+b.m||0);tot+=+b.m||0});return{per,tot}}
@@ -419,12 +420,14 @@ function renderDay(){
   const done=cnt.filter(t=>t.st==='done').length;
   $('#dprog').innerHTML=cnt.length?done+'/'+cnt.length+' <small>feitas</small>':'';
   $('#dseg').innerHTML=cnt.map(t=>'<i class="'+(t.st==='done'?'on':t.st==='miss'?'no':'')+'"></i>').join('');
-  $('#tasks').innerHTML=(k<T?'<li class="hint" style="list-style:none">Dia passado: toque no círculo para marcar o que fez, ou na tarefa para editar o tempo.</li>':'')+(ts.map(t=>taskLi(k,t)).join('')||'<li class="empty">Nada planejado ainda.</li>');
+  $('#tasks').innerHTML=(k<T?'<li class="hint" style="list-style:none">Dia passado: toque no círculo para marcar o que fez, ou na tarefa para editar o tempo.</li>':'')+(ts.map(t=>taskLi(k,t)).join('')||(recsFor(k).length?'':'<li class="empty">Nada planejado ainda.</li>'));
   const bl=d.blocks.slice().sort((a,b)=>a.t-b.t);
   $('#dtime').innerHTML='<div class="h"><span>Tempo de estudo <b>'+esc(fmt(mins(k)))+'</b></span><button type="button" id="addb">+ Adicionar tempo</button></div>'+
     (bl.length?bl.map(b=>{const tt=b.task&&d.tasks.find(x=>x.id===b.task);return '<button type="button" class="br" data-bt="'+esc(b.t)+'"><span>'+esc(b.s)+(tt?'<small>'+esc(tt.text)+'</small>':'')+'</span><b>'+esc(fmt(+b.m||0))+'</b><em>'+(isStudy(b,d)?'editar':'não conta · editar')+'</em></button>'}).join(''):'<p class="mut" style="margin:6px 0 0">Nenhum tempo registrado neste dia.</p>');
   $('#addt').textContent='+ Adicionar tarefa'+(k===T?'':' em '+dlabel(k));
-  $('#fixed').innerHTML=recsFor(k).map(r=>'<div class="fix"><i class="c-'+cc(r.cat)+'"></i>'+esc((r.time?r.time+' · ':'')+r.text)+'</div>').join('');
+  const fxs=recsFor(k).slice().sort(srt);
+  $('#fixed').innerHTML=fxs.length?'<ul class="tasks" style="margin-top:10px">'+fxs.map(r=>{const fk=fxKey(r),on=!!(d.fx[fk]&&d.fx[fk].on),c=cc(r.cat);
+    return '<li class="tk'+(on?' done':'')+'" style="--cc:var(--'+c+');--cc2:var(--'+c+')"><button type="button" class="chk" data-fx="'+esc(fk)+'" aria-pressed="'+on+'" aria-label="'+(on?'Desmarcar ':'Marcar como feito: ')+esc(r.text)+'">'+(on?'✓':'')+'</button><div class="tx" style="cursor:default"><span class="sj">Fixo · '+esc(catLabel(c))+'</span><span class="tt">'+esc(r.text)+'</span>'+(r.time?'<span class="meta">'+esc(r.time)+'</span>':'')+'</div></li>'}).join('')+'</ul>':'';
   let pend=[];if(k===T)for(let i=1;i<=21;i++){const pk=key(addD(today(),-i));day(pk).tasks.forEach(t=>{if((t.st||'todo')==='todo')pend.push({k:pk,t})})}
   $('#pendb').hidden=!pend.length;$('#pendb').innerHTML='<span>'+pend.length+(pend.length>1?' tarefas de dias anteriores sem marcar':' tarefa de dia anterior sem marcar')+'</span><b>'+(pendOpen?'Fechar':'Ver')+'</b>';
   $('#pend').hidden=!pend.length||!pendOpen;
@@ -619,6 +622,8 @@ function onTask(e){const b=e.target.closest('[data-a]');if(!b)return;const {a,k,
   else if(a==='edit')openSheet('edit',k,t);
   else if(a==='bring'){moveTask(k,id,tk());toast('Trazida para hoje.')}
   else if(a==='play'){const r=(+t.plan||0)-taskMin(day(k),t);if(r>0)dur=Math.max(5,Math.min(180,r));openFocus({k,id,text:t.text,subj:t.subj||catLabel(t.cat)})}}
+$('#fixed').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;const k=viewK||tk(),d=day(k),f=b.dataset.fx,on=!(d.fx[f]&&d.fx[f].on);
+  d.fx[f]={on,u:Date.now()};put(k,d);if(on)toast('Feito ✓',()=>{const e2=day(k);e2.fx[f]={on:false,u:Date.now()};put(k,e2)})});
 $('#tasks').addEventListener('click',onTask);$('#pend').addEventListener('click',onTask);
 $('#tasks').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.tx')){e.preventDefault();onTask(e)}});
 
@@ -744,7 +749,7 @@ function applyDocs(list){
   list.forEach(({id,data:x})=>{x=x||{};raw[id]=x;
     if(id==='settings')ns={subjects:Array.isArray(x.subjects)&&x.subjects.length?x.subjects.map(String):DEF.subjects,goals:x.goals&&typeof x.goals==='object'?Object.fromEntries(Object.entries(x.goals).map(([a,b])=>[a,+b||0])):{},rec:Array.isArray(x.rec)?x.rec.map(r=>({wd:+r.wd,time:String(r.time||''),text:String(r.text||''),cat:String(r.cat||'fis')})):[],min:+x.min||DEF.min,ideal:+x.ideal||DEF.ideal,plan:x.plan&&typeof x.plan==='object'?Object.fromEntries(Object.entries(x.plan).filter(([w,a])=>/^[0-6]$/.test(w)&&Array.isArray(a)).map(([w,a])=>[w,a.map(b=>({id:String(b.id||nid()),subj:String(b.subj||''),min:+b.min||0,time:String(b.time||'')})).filter(b=>b.subj&&b.min>0)])):{},colors:x.colors&&typeof x.colors==='object'?Object.fromEntries(Object.entries(x.colors).filter(([a,b])=>/^#[0-9a-f]{6}$/i.test(String(b)))):{},u:+x.u||0};
     else if(id==='lists'){const t=x.tca;if(t&&typeof t==='object')nl.tca={title:String(t.title||'TCA'),date:typeof t.date==='string'?t.date:'',items:Array.isArray(t.items)?t.items.map(i=>({id:String(i.id),text:String(i.text||''),done:!!i.done,grp:String(i.grp||'')})):[]}}
-    else if(id.startsWith('d_')&&typeof x.date==='string')nd[x.date]={blocks:Array.isArray(x.blocks)?x.blocks.map(b=>({...b,s:String(b.s||''),m:+b.m||0,t:+b.t||0})):[],del:Array.isArray(x.del)?x.del.map(String):[],tasks:Array.isArray(x.tasks)?x.tasks.map(t=>({...t,id:String(t.id),text:String(t.text||''),subj:String(t.subj||''),time:String(t.time||''),cat:String(t.cat||'est'),st:String(t.st||'todo')})):[]};
+    else if(id.startsWith('d_')&&typeof x.date==='string')nd[x.date]={blocks:Array.isArray(x.blocks)?x.blocks.map(b=>({...b,s:String(b.s||''),m:+b.m||0,t:+b.t||0})):[],del:Array.isArray(x.del)?x.del.map(String):[],fx:x.fx&&typeof x.fx==='object'&&!Array.isArray(x.fx)?Object.fromEntries(Object.entries(x.fx).map(([a,v])=>[a,{on:!!(v&&v.on),u:+(v&&v.u)||0}])):{},tasks:Array.isArray(x.tasks)?x.tasks.map(t=>({...t,id:String(t.id),text:String(t.text||''),subj:String(t.subj||''),time:String(t.time||''),cat:String(t.cat||'est'),st:String(t.st||'todo')})):[]};
     else if(id.startsWith('w_'))nr[id.slice(2)]=String(x.text||'')});
   days=nd;reviews=nr;S=ns;lists=nl;render()}
 
@@ -753,7 +758,8 @@ const DOCID=/^(d_\d{4}-\d\d-\d\d|w_\d{4}-\d\d-\d\d|settings|lists)$/;
 function mergeDay(a,b){if(!a)return b;const del=[...new Set([...(a.del||[]),...(b.del||[])])].slice(-500),D=new Set(del);
   const tm=new Map();[...(a.tasks||[]),...(b.tasks||[])].forEach(t=>{const p=tm.get(t.id);if(!p||(+t.u||0)>(+p.u||0))tm.set(t.id,t)});
   const bm=new Map();[...(a.blocks||[]),...(b.blocks||[])].forEach(x=>{const p=bm.get(x.t);if(!p||(+x.u||0)>(+p.u||0))bm.set(x.t,x)});
-  return{kind:'day',date:a.date||b.date,tasks:[...tm.values()].filter(t=>!D.has(t.id)),blocks:[...bm.values()].filter(x=>!D.has('b'+x.t)),del,u:Math.max(+a.u||0,+b.u||0)}}
+  const fx={...(a.fx||{})};Object.entries(b.fx||{}).forEach(([f,v])=>{const p=fx[f];if(!p||(+(v&&v.u)||0)>(+p.u||0))fx[f]=v});
+  return{kind:'day',date:a.date||b.date,fx,tasks:[...tm.values()].filter(t=>!D.has(t.id)),blocks:[...bm.values()].filter(x=>!D.has('b'+x.t)),del,u:Math.max(+a.u||0,+b.u||0)}}
 function importData(text){let inc;try{inc=JSON.parse(String(text).trim().replace(/^RITMO1:/,''))}catch(e){return -1}
   if(!inc||typeof inc!=='object'||Array.isArray(inc))return -1;let n=0;
   Object.keys(inc).forEach(id=>{const x=inc[id];if(!DOCID.test(id)||!x||typeof x!=='object')return;const loc=raw[id];
